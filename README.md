@@ -1,5 +1,3 @@
-# huotianyyy.github.io
+# Harry · Notes & Systems
 
-Personal engineering site & interactive live playground for [`mcp-prompt-guard`](https://github.com/huotianyyy/mcp-prompt-guard).
-
-Live at: https://huotianyyy.github.io
+Personal homepage, engineering notes, and independent AI projects: [huotianyyy.github.io](https://huotianyyy.github.io)
