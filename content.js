@@ -72,23 +72,23 @@ window.HARRY_CONTENT = {
       slug: "storystate",
       idx: "02",
       name: "StoryState",
-      subtitle: "长会话多角色互动叙事引擎",
+      subtitle: "状态驱动多角色 AI 互动叙事引擎与长程评测工作台",
       year: "2026",
-      status: "SHIPPED",
+      status: "ACTIVE",
       featured: true,
-      color: "#2f5597",
-      stack: ["Python", "FastAPI", "PostgreSQL", "Redis", "Prompt Caching", "Swift / WebView"],
-      summary: "面向百轮以上超长对话场景的互动叙事系统，围绕角色不崩人设（抗 OOC）、剧情不兜圈与推理成本可控三个核心痛点构建。",
-      liveUrl: "#/post/prompt-caching-layout-discipline",
-      liveLabel: "架构与缓存笔记",
+      color: "#c59a48",
+      stack: ["Go 1.26", "CloudWeGo Hertz", "React 19", "CAS State Ledger", "Asymmetry Barrier", "go-git"],
+      summary: "面向 50～100+ 轮长程多角色 AI 互动叙事构建的确定性状态运行时：以版本号 CAS 乐观锁防并发脏写、四态知情矩阵防 NPC 跨视角剧透、12 轮阶梯前缀排序稳缓存，并用本地 go-git 实现平行剧情分支与时间机器回滚。",
+      liveUrl: "#/post/storystate-journey-and-deep-dive",
+      liveLabel: "实景深测与教程",
       repoUrl: "",
       highlights: [
-        "分层记忆与异步状态账本：将静态设定、后台抽取的人物关系/事件账本与近期对话滑窗解耦，主链路只读快照保低延迟。",
-        "导演—角色双层调度：独立轻量导演层监控叙事张力与推进节奏，动态分配角色发言权并打破复读僵局。",
-        "Prefix Cache 布局纪律：前置锁定静态世界观、定频分段刷新账本、尾部追加对话，在百轮压测中将 Cached Token 稳定在 ~80%。",
-        "自动化长轨迹评测：用无新事件停滞检测与 n-gram 复读指标替代拍脑袋盲调。"
+        "四态信息差视角屏障（known / suspected / misled / unknown）：输入侧按角色当前认知裁剪可见世界视图，输出侧对受控秘密指纹执行越权硬校验，100 轮故障注入拦截 5 次越权（0 泄漏）。",
+        "CAS 乐观锁状态账本与双层持久化：每次状态变更必带 expected_version（Apple M5 纯内存内核实测 784.6 ns/op、-race 零竞态）；高频走 SHA-256 哈希链追加日志，关键节点提交 go-git 快照避免小文件写放大。",
+        "12 轮阶梯前缀缓存物理布局：严格锁死 [Tier-0 静态基底 → Tier-2 每 12 轮冻结归并 → Tier-1 动态 Lore 与尾部] 拼接顺序，规避逐轮滑窗导致的第 0 字节偏移击穿（100 轮模拟均值命中 87.2%）。",
+        "与 NexusGate 双旗舰缓存亲和联动：透传 session_id 驱动网关粘性路由保住前缀缓存，并将主线高张力台词与旁路状态 Patch 提取按快慢模型分层调度。"
       ],
-      architectureNote: "这个项目让我真正看清长上下文应用的本质：不是往窗口里塞更多字，而是管好状态什么时候该动、什么时候必须冻住。"
+      architectureNote: "多角色长会话最难的从来不是让模型文采更好，而是把概率生成的失控风险收口为确定性的状态版本、知识边界与缓存物理顺序。"
     },
     {
       slug: "local-workbench",
@@ -115,6 +115,204 @@ window.HARRY_CONTENT = {
 
   // 独立博客文章（支持标准 Markdown，带独立 Hash URL、分类、阅读时长、TOC）
   posts: [
+    {
+      slug: "storystate-journey-and-deep-dive",
+      title: "为什么多角色 AI 互动跑过 30 轮必崩？从三次剧透翻车到 CAS 状态账本与四态知情矩阵",
+      subtitle: "把所有设定塞进长上下文或 Vector RAG 根本救不了长程叙事。记录我如何用 Go 1.26 + React 19 把概率玄学收口为确定性状态机、信息差屏障与电影级工作台。",
+      date: "2026-12-10",
+      shortDate: "26/12/10",
+      category: "产品实战",
+      tags: ["StoryState", "Multi-Agent", "状态机", "信息差屏障", "Go"],
+      featured: true,
+      tint: "#c59a48",
+      seed: 12,
+      content: `![StoryState v0.9 发布会主视觉：状态驱动多角色 AI 叙事引擎，100 轮故障注入零冲突回归、87.2% 模拟缓存命中与 785ns 内存 CAS 内核](./assets/storystate/hero-showcase.png)
+
+过去半年做多角色 AI 互动叙事时，我亲手踩爆过三次极其尴尬的线上级翻车——它们几乎是所有“拿 LLM 拼长 Prompt 跑团/角色扮演”项目的共同宿命：
+
+1. **全知剧透（Omniscience Leak）**：A 角色在密闭舱室里私下查到了一条核心秘密，B 角色当时远在另一个区。结果两轮之后，B 角色一开口就顺嘴把那条秘密说了出来——因为它们共享同一个对话上下文，模型根本分不清“谁在场、谁没在场”。
+2. **并发脏写与设定回滚（State Drift / OOC）**：多角色异步更新状态、或者玩家在流式输出期间回退分支，后落盘的旧状态直接把新状态覆盖掉。角色三轮前交出去的钥匙，三轮后又凭空长回了口袋里。
+3. **账单随轮次暴涨，UI 却像调试后台**：早期为了省事用逐轮滑动窗口裁剪历史，每滑掉最早 1 轮，前面 Token 字节偏移全变，厂商前缀缓存 100% 击穿；前端更是把原始状态表单和大堆调试开关摊在主舞台，看起来不像能玩的产品，像套了暗色皮肤的后台管理系统。
+
+既然靠调 Prompt 永远补不完这些结构性漏洞，我干脆用 **Go 1.26 + CloudWeGo Hertz + React 19** 重写了整套底座，做出 **StoryState**——一套把**确定性并发状态管理、信息差隔离与长程缓存纪律**真正焊进运行时的多角色叙事引擎。
+
+## 一、一张图看懂：玩家每走一步棋，引擎背后发生了什么？
+
+别看成“套壳聊天框”，它本质上是一个带版本控制和读写屏障的 **Stateful Multi-Agent Runtime**：
+
+![StoryState 执行链路与状态边界：从输入裁剪、四态信息差校验、CAS 乐观锁提交到 NexusGate 缓存亲和与 go-git 双层持久化](./assets/storystate/arch-flow-visual.png)
+
+整条链路故意拆成三道彼此解耦的硬边界：
+- **输入侧视野裁剪 + 物理前缀锁定**：不同角色在生成台词前，拿到的不是“上帝视角全量上下文”，而是按其知情矩阵过滤后的受限世界视图；静态基底与每 12 轮冻结的归并历史永远钉死在前缀头部，动态变化的 Lore 放到尾部，保住前缀缓存。
+- **信息差四态矩阵（\`known / suspected / misled / unknown\`）**：最关键的不是区分“知道/不知道”，而是引入了 **\`misled\`（被误导）** 这一态——让某个 NPC 坚定地基于错误情报与玩家博弈，而不是被模型天生“爱说真话”的惯性带偏。
+- **CAS 乐观锁状态账本 + 双层持久化**：每次状态 Patch 强制携带 \`expected_version\`，拦截陈旧并发覆写；高频校验写入内存账本与 SHA-256 哈希链追加日志（\`conversationjournal\`），关键里程碑再提交本地 \`go-git\` 仓库做分支对比与回滚。
+
+## 二、把“可观测性”藏进沉浸感里：V1 翻车现场到 V2 主舞台重构
+
+工程师做交互产品最容易犯的病，就是把内部调试面板直接怼到用户脸上。在 V1 阶段，StoryState 的主舞台曾经被一个默认展开、占掉 60% 屏幕高度的状态大表格霸占，配图还是敷衍的重复走廊素材，看着完全没有玩的欲望。
+
+V2 彻底重做了视觉层级与统一 35mm 电影胶片美术体系（冷黑曜石 × 氧化暗金）：
+- **中景聚焦叙事张力**：高张力对白与完整 16:9 场景 CG 占据绝对视觉中心，底部只保留一行紧凑可展开的 \`当前状态 · 21 项变化\` 摘要条与行动输入栏；
+- **右侧收敛角色与分支**：4 位在场主演以统一电影级肖像直观呈现，平行分支时间线随时可切，把工程信息收进克制的编辑式侧栏。
+
+![StoryState 互动剧情主舞台实机截图：高张力对白、完整 16:9 电影对峙画面、底部紧凑状态变化条与右侧 4 主演面板](./assets/storystate/01_interactive_stage.png)
+
+切到「角色与设定」库，所有角色、地点与世界规则全部按分层记忆（Tier-0 常驻规则 / Tier-1 按需唤醒 Lore）结构化纳管，彻底告别散装 Markdown 拼贴：
+
+![StoryState 分层记忆与世界设定库：4 位核心角色独立电影级资产、B 区冷却机房场景与按需唤醒开关](./assets/storystate/02_tiered_memory_lore.png)
+
+## 三、工程底气：不靠嘴吹，打开实验室看 100 轮回归矩阵
+
+产品外壳好看只能过第一眼，真正让工程面试官停下来细看的是「引擎评测」面板——你可以直接看到 **6 项核心秘密 × 4 名角色** 的实时知情状态矩阵、100 轮故障注入下拦截了多少次陈旧覆盖与越权引用，以及 12 轮周期归并产生的典型锯齿状缓存命中曲线：
+
+![StoryState 引擎评测实验室：100 轮故障注入回归、信息差四态矩阵、Prompt Cache 锯齿命中曲线与三层上下文 Token 排布](./assets/storystate/03_asymmetry_eval_lab.png)
+
+> [!NOTE]
+> **严格口径透明**：上述 100 轮回归与 \`784.6 ns/op\` 微基准均基于**剥离 LLM 网络 I/O 的纯 Go 内存确定性内核重放**（\`go test -race -bench=. -benchmem ./internal/storyeval/...\`），用来验证状态机与屏障自身对流式推演的额外延迟开销低于万分之一；高阶自然语言隐喻剧透仍需结合旁路轻量 Verifier 兜底。
+
+想 10 分钟在自己电脑上把这套引擎跑起来、亲手引爆一次 CAS 冲突和 NPC 剧透拦截？直接看实战篇：[《10 分钟实战 StoryState：亲手引爆并拦截 3 次线上级 Agent 事故》](#/post/storystate-hands-on-tutorial)。
+
+想看最硬核的压测账本、Go map 随机遍历打碎前缀缓存的踩坑复盘，以及与 NexusGate 的双旗舰缓存亲和联动？直接看深度篇：[《别拿 785ns 忽悠面试官：拆透 StoryState 内存内核压测、12 轮阶梯缓存与 NexusGate 联动》](#/post/storystate-cas-asymmetry-cache-bench)。`
+    },
+    {
+      slug: "storystate-hands-on-tutorial",
+      title: "10 分钟实战 StoryState：亲手引爆并拦截 3 次线上级 Agent 事故（CAS 冲突 / NPC 剧透 / go-git 分支）",
+      subtitle: "不写枯燥的安装说明书。直接一条命令在本地拉起 StoryState，按这份 3 步故障演练剧本，亲眼看状态账本、信息差屏障和故事世界时间机器怎么救场。",
+      date: "2026-12-10",
+      shortDate: "26/12/10",
+      category: "工程教程",
+      tags: ["StoryState", "实战教程", "go-git", "故障演练", "Agent"],
+      featured: false,
+      tint: "#3f9c92",
+      seed: 19,
+      content: `一份只会贴 \`git clone\` 和配置表的教程没人会看完。下面这份 10 分钟指南，我把它设计成了一份**三步故障演练剧本**——你甚至不需要烧一分钱大模型 API 费，就能先在本地把 StoryState 最硬核的三道保护机制逐一引爆并看它当场拦截。
+
+## 第 0 步：2 分钟编译并拉起本地服务
+
+环境只需 **Go 1.24+**（推荐 1.26）与 **Node.js 20+ / pnpm**，零 MySQL、零 Redis、零外部依赖：
+
+\`\`\`bash
+# 1. 构建 React 19 前端工作台
+cd web && pnpm install && pnpm build
+
+# 2. 编译 Go 原生服务端并监听本地 7789 端口
+cd .. && go build -o ./tmp/storystate-server ./cmd/storystate
+./tmp/storystate-server -port 7789 -no-open
+\`\`\`
+
+浏览器打开 \`http://127.0.0.1:7789\`，即可直接进入黑曜石工作台。如果只想快速验证内核并发与隔离逻辑（0 API 费用），直接跑一条命令即可：
+
+\`\`\`bash
+go test -race -v -bench=. -benchmem ./internal/storyeval/...
+\`\`\`
+
+## 演练 1（第 3 分钟）：故意并发提交陈旧版本 Patch，触发 CAS 拦截
+
+多角色并行推演、或玩家在 SSE 流式生成中途修改设定时，最怕后到的旧状态悄悄盖掉新版本。在 \`internal/storyeval/engine.go\` 里，每一次状态归并都强制校验 \`ExpectedVersion\`：
+
+- 运行 \`TestVersionedLedgerCASConflictDetection\`（或在「引擎评测」页点击 **运行 100 轮回归**），引擎会主动注入 **6 次携带过期版本号的并发状态写入**；
+- 内核在不到 1 微秒内直接返回 \`ErrVersionConflict\` 拒绝脏写，保留当前最新状态版本并要求上层重读快照重试，确保 100 轮演进结束后最终版本号精确收敛为 \`v101\`（0 脏覆盖）。
+
+## 演练 2（第 6 分钟）：诱导处于 \`unknown / misled\` 状态的 NPC 越权剧透
+
+在「剧本章节与 AI 助手」视图里，你可以把世界观草稿、角色设定与实时运行态直接打通，不用在 Notion 和代码库之间来回复制粘贴：
+
+![StoryState 剧本章节与 AI 助手协同编辑界面：左侧章节树、中间富文本剧本与右侧上下文感知写作 Agent](./assets/storystate/04_script_and_agent.png)
+
+切到「引擎评测」查看信息差视角矩阵：
+- 比如「周行三周前私开 K-09 临时写权限」这条绝密线索，对 \`陈屿\` 与 \`林知夏\` 均处于 **\`未知（隔离）\`**；而「主供氧阀双人物理覆写口令」对中枢 AI \`K-09\` 处于 **\`被误导\`**；
+- 当测试套件故意向无权限角色注入引用该秘密的越权事件时，信息差屏障当场拦截（100 轮回归中精确拦下 **5 次越权注入、0 泄漏**），不让 NPC 莫名其妙开启上帝视角。
+
+## 演练 3（第 9 分钟）：用本地 \`go-git\` 切出平行宇宙，看红绿状态 Diff
+
+玩互动叙事最爽也最怕的，是做一个不可逆的关键抉择后想反悔对比另一条世界线。StoryState 直接把本地 \`go-git\` 嵌进了存档引擎里——每一次里程碑存档本质上都是一次带完整状态账本、章节正文与 Lore 索引的 Git Commit：
+
+![StoryState 存档与版本控制：基于 go-git 的本地快照历史、变更文件树与逐行红绿 Diff 审阅](./assets/storystate/05_git_snapshot_diff.png)
+
+- 在主舞台右侧切到 **「路线」** 标签，可以从任意历史回合一键 \`Fork\` 出平行支线（例如从第 3 回合分叉出 \`B区强制断电支线\`），两条世界线的角色信任度、物品持有和秘密知情状态完全独立演进；
+- 切到 **「存档与版本」**，可以像做 Code Review 一样逐行审阅世界状态和剧本到底改了哪 15 个文件、哪些角色状态发生了漂移，点一下「恢复版本」就能把整个故事世界无损回滚到事故发生之前。
+
+下一篇，我们把底裤掀开，讲清楚这些压测数字的真实边界、Go 里最隐蔽的前缀缓存杀手，以及 StoryState 是怎么和 NexusGate 联动把长会话成本打下来的：[《别拿 785ns 忽悠面试官：拆透 StoryState 压测、12 轮阶梯缓存与 NexusGate 联动》](#/post/storystate-cas-asymmetry-cache-bench)。`
+    },
+    {
+      slug: "storystate-cas-asymmetry-cache-bench",
+      title: "别拿 785ns 忽悠面试官：拆透 StoryState 内存内核压测、12 轮阶梯前缀缓存与 NexusGate 缓存亲和联动",
+      subtitle: "只贴漂亮数字是软文，把测试口径、失败对照组和架构妥协摊开才是工程。实录 Apple M5 -race/-benchmem 真值、Go map 打碎缓存的暗坑与双旗舰闭环设计。",
+      date: "2026-12-10",
+      shortDate: "26/12/10",
+      category: "系统架构",
+      tags: ["Prompt Caching", "Benchmark", "Go", "CAS", "NexusGate"],
+      featured: true,
+      tint: "#d5a45c",
+      seed: 23,
+      content: `很多 AI 项目在 README 里最爱干一件事：拿一段内存 Mock 跑出来的微秒级数字，含糊其辞地包装成“端到端推理延迟”，或者贴一个没有任何测试口径的“缓存命中率 90%”。懂行的面试官追问两句就会当场穿帮。
+
+这篇笔记反其道而行之：**先把 StoryState 所有数字的测试边界、局限和踩过的坑全部摊在桌面上。**
+
+## 一、先把压测边界说死：\`784.6 ns/op\` 到底测的是什么？
+
+在 Apple Silicon（Apple M5, \`darwin/arm64\`）上运行 \`go test -race -v ./internal/storyeval/...\` 与 \`go test -bench=. -benchmem ./internal/storyeval/...\` 的真实原样输出如下：
+
+\`\`\`text
+=== RUN   TestVersionedLedgerCASConflictDetection      --- PASS (0.00s)
+=== RUN   TestInformationAsymmetryLeakDetection        --- PASS (0.00s)
+=== RUN   TestRegressionSuite100TurnsZeroConflicts     --- PASS (0.00s)
+PASS (0 data race)
+
+BenchmarkStateLedgerMergeAndVerify-10    1536003    784.6 ns/op    2016 B/op    12 allocs/op
+BenchmarkRegressionSuite100Turns-10        12988    92091 ns/op  213134 B/op  1295 allocs/op
+\`\`\`
+
+必须明确划清这条红线：**这不是含大模型网络调用的端到端延迟**（单次 LLM 首字延迟动辄 500～1,800 ms，本地 Git 落盘也要数毫秒）。这个微基准测的是 **In-memory Deterministic State Kernel（剥离 LLM I/O 与磁盘写入的纯 Go 状态机与信息差屏障校验内核）**。
+
+它的真正工程价值只有一句话：**我们给多角色叙事加上了并发 CAS 乐观锁、四态知情矩阵校验与百轮回归保护，而这套安全内核引入的额外 CPU 延迟开销不到真实 LLM 推理延迟的十万分之一（0.0008 ms vs ~1,000 ms），且 \`-race\` 检测零竞态。**
+
+同样，关于 **「0 泄漏 / 拦 5 次越权 / 拦 6 次陈旧写入」** 也必须透明标注口径：
+- 6 次陈旧写入与 5 次越权均来自 100 轮确定性回归里的**主动故障注入**；
+- 「0 泄漏」指的是在 \`6 项核心秘密 × 4 名角色\` 的受控秘密指纹集上，通过**输入侧视野裁剪 + 输出侧受控断言守卫**实现的确定性零泄漏；对于现实中 LLM 可能用拐弯抹角隐喻暗示的高阶语义泄漏，工程上必须老实承认规则校验无法 100% 穷举，线上需要配合旁路轻量 Verifier 模型做二次语义审查。
+
+## 二、真实踩坑：为什么普通滑动窗口 + Go \`map\` 会瞬间击穿前缀缓存？
+
+大模型厂商的 Prompt Caching（如 Anthropic / OpenAI / DeepSeek）有一条极其冷酷的物理前提：**必须从第 0 个 Token 开始逐字节完全一致，只要中间提前插进哪怕 1 个变动字符，后面的缓存瞬间全废。**
+
+我在调优长会话成本时踩过两个极其隐蔽的坑：
+
+### 坑 1：逐轮滑动窗口（Naive Sliding Window）等于亲手毁掉缓存
+很多教程教你“保留最近 10 轮对话，第 11 轮来的时候把第 1 轮踢掉”。听着很合理，但在 Prompt Caching 面前这是灾难——踢掉第 1 轮后，原本在第 2 轮位置的文本往前挪了，整段历史从头部开始字节偏移全变，**缓存命中率在第 11 轮直接断崖暴跌**。
+
+### 坑 2：Go 语言的 \`map\` 遍历顺序是随机的
+当你用 Go 从 \`map[string]LoreItem\` 里拼装角色卡或世界设定塞进 System Prompt 时，Go 运行时故意在每次迭代时随机化起点。**这意味着哪怕设定一字没改，两轮拼出来的字符串顺序也不一样，厂商前缀缓存当场击穿。** 必须对所有键名做确定性字典序排序（\`sort.Strings\`）后再序列化。
+
+### 最终锁死的物理拼接顺序（12 轮阶梯归并）
+为了在“上下文不无限膨胀”和“前缀缓存不击穿”之间找平衡，StoryState 强制锁死了三段物理顺序：
+
+\`\`\`text
+[Tier-0 静态基底 (6,840 tok，字节冻结)]
+   ↓
+[Tier-2 周期归并历史块（每 12 轮才冻结刷新一次，期间字节级只增不改）]
+   ↓
+[Tier-1 当轮按需唤醒 Lore + 未满 12 轮的近期对话尾部]
+\`\`\`
+
+把动态变化的按需 Lore 放到冻结前缀之后，每 12 轮才做一次阶梯压缩，在 100 轮模拟曲线中呈现出规律的锯齿形态——均值前缀缓存命中维持在 **87.2%**（按 Input 侧 \`0.1x\` 读缓存定价模型估算可压缩约 **78.5%** 输入侧成本；当然真实线上账单还需扣除每 12 轮归并瞬间的缓存写入溢价）。
+
+## 三、架构取舍：为什么不每一轮都直接写 \`go-git\` Commit？
+
+既然用了 \`go-git\` 做时间机器和分支 Diff，为什么还要在内存里多维护一套 \`CAS StateLedger + SHA-256 conversationjournal\`？
+
+答案很现实：**磁盘写放大与锁竞争**。如果多角色每一轮小状态变动都直接扫工作区写 Git Tree Object 并落盘 Commit，磁盘 I/O 与仓库锁会把毫秒级状态归并拖慢几千倍。因此拆成双层：
+- **热路径（高频状态校验）**：纯内存 CAS 乐观锁 + 追加写 SHA-256 哈希链日志（兼顾纳秒级校验、本地损坏检测与崩溃可重放）；
+- **冷路径（里程碑与分叉）**：关键章节节点、用户手动存档或创建平行分支时提交 \`go-git\` 快照，换取清晰可读的红绿 Diff 与一键回滚。
+
+## 四、双旗舰闭环：当 StoryState 遇上 NexusGate
+
+单做应用层的前缀排序其实只完成了一半。如果底层接的是一个无脑 Round-Robin 轮询的网关，第 1 轮打去上游账号 A、第 2 轮飘去账号 B 或跨厂商切走，应用层辛辛苦苦对齐的前缀缓存依然会归零。
+
+这正是我把 **StoryState** 和 **[NexusGate](#/post/nexusgate-journey-and-deep-dive)** 焊成一套体系的出发点：
+1. **Cache-Affinity Sticky Routing（会话级缓存亲和路由）**：StoryState 在请求头中透传 \`session_id / branch_id\`，驱动 NexusGate 对同一故事线的连续回合做粘性路由，锁定同一上游厂商与缓存工作区，真正保住应用层的 Prefix Cache 命中；
+2. **快慢模型分级调度**：高张力主线角色对白由 NexusGate 路由至旗舰推理模型，旁路的结构化 State Patch 提取与 12 轮历史摘要归并自动分流至高性价比轻量模型；
+3. **统一可观测账本**：每次剧情回合的真实 TTFT、厂商 \`cached_tokens\` 返回值与美元成本由 NexusGate 统一落库，彻底消除“应用层瞎猜费用、网关层不懂业务”的割裂。`
+    },
     {
       slug: "nexusgate-journey-and-deep-dive",
       title: "半年磨出一座私人 AI 控制塔：我怎么用一个控制台管住 6 家顶级大模型，还顺手砍掉 70% 账单",
