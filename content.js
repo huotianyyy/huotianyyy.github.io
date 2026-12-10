@@ -55,7 +55,7 @@ window.HARRY_CONTENT = {
       status: "ACTIVE",
       featured: true,
       color: "#d94e28",
-      stack: ["Go 1.25", "React 19", "fasthttp", "SQLite WAL", "Go RE2 Guardrails", "MCP Control Plane"],
+      stack: ["Go", "React 19", "fasthttp", "SQLite WAL", "Go RE2 Guardrails", "MCP Control Plane"],
       summary: "把分散在 Anthropic、OpenAI、Gemini、DeepSeek、Qwen 与 xAI 六大厂商背后的协议差异、限流波动、隐私防泄与 Token 账单收口到一个单二进制控制塔里——单机常驻约 85MB 内存，实测日扛 6.8 万+ 请求与 5.79 亿 Token。",
       liveUrl: "#/post/nexusgate-journey-and-deep-dive",
       liveLabel: "实景深测与教程",
@@ -77,7 +77,7 @@ window.HARRY_CONTENT = {
       status: "ACTIVE",
       featured: true,
       color: "#c59a48",
-      stack: ["Go 1.26", "CloudWeGo Hertz", "React 19", "CAS State Ledger", "Asymmetry Barrier", "go-git"],
+      stack: ["Go", "CloudWeGo Hertz", "React 19", "CAS State Ledger", "Asymmetry Barrier", "go-git"],
       summary: "面向 50～100+ 轮长程多角色 AI 互动叙事构建的确定性状态运行时：以版本号 CAS 乐观锁防并发脏写、四态知情矩阵防 NPC 跨视角剧透、12 轮阶梯前缀排序稳缓存，并用本地 go-git 实现平行剧情分支与时间机器回滚。",
       liveUrl: "#/post/storystate-journey-and-deep-dive",
       liveLabel: "实景深测与教程",
@@ -85,7 +85,7 @@ window.HARRY_CONTENT = {
       highlights: [
         "四态信息差视角屏障（known / suspected / misled / unknown）：输入侧按角色当前认知裁剪可见世界视图，输出侧对受控秘密指纹执行越权硬校验，100 轮故障注入拦截 5 次越权（0 泄漏）。",
         "CAS 乐观锁状态账本与双层持久化：每次状态变更必带 expected_version（Apple M5 纯内存内核实测 784.6 ns/op、-race 零竞态）；高频走 SHA-256 哈希链追加日志，关键节点提交 go-git 快照避免小文件写放大。",
-        "12 轮阶梯前缀缓存物理布局：严格锁死 [Tier-0 静态基底 → Tier-2 每 12 轮冻结归并 → Tier-1 动态 Lore 与尾部] 拼接顺序，规避逐轮滑窗导致的第 0 字节偏移击穿（100 轮模拟均值命中 87.2%）。",
+        "12 轮阶梯前缀缓存物理布局：严格锁死 [Tier-0 静态基底 → Tier-1 每 12 轮冻结归并 → Tier-2 动态 Lore 与对话尾] 拼接顺序，规避逐轮滑窗导致的第 0 字节偏移击穿（100 轮模拟均值命中 87.2%）。",
         "与 NexusGate 双旗舰缓存亲和联动：透传 session_id 驱动网关粘性路由保住前缀缓存，并将主线高张力台词与旁路状态 Patch 提取按快慢模型分层调度。"
       ],
       architectureNote: "多角色长会话最难的从来不是让模型文采更好，而是把概率生成的失控风险收口为确定性的状态版本、知识边界与缓存物理顺序。"
@@ -118,7 +118,7 @@ window.HARRY_CONTENT = {
     {
       slug: "storystate-journey-and-deep-dive",
       title: "为什么多角色 AI 互动跑过 30 轮必崩？从三次剧透翻车到 CAS 状态账本与四态知情矩阵",
-      subtitle: "把所有设定塞进长上下文或 Vector RAG 根本救不了长程叙事。记录我如何用 Go 1.26 + React 19 把概率玄学收口为确定性状态机、信息差屏障与电影级工作台。",
+      subtitle: "把所有设定塞进长上下文或 Vector RAG 根本救不了长程叙事。记录我如何用 Go + React 19 把概率玄学收口为确定性状态机、信息差屏障与电影级工作台。",
       date: "2026-12-10",
       shortDate: "26/12/10",
       category: "产品实战",
@@ -134,7 +134,7 @@ window.HARRY_CONTENT = {
 2. **并发脏写与设定回滚（State Drift / OOC）**：多角色异步更新状态、或者玩家在流式输出期间回退分支，后落盘的旧状态直接把新状态覆盖掉。角色三轮前交出去的钥匙，三轮后又凭空长回了口袋里。
 3. **账单随轮次暴涨，UI 却像调试后台**：早期为了省事用逐轮滑动窗口裁剪历史，每滑掉最早 1 轮，前面 Token 字节偏移全变，厂商前缀缓存 100% 击穿；前端更是把原始状态表单和大堆调试开关摊在主舞台，看起来不像能玩的产品，像套了暗色皮肤的后台管理系统。
 
-既然靠调 Prompt 永远补不完这些结构性漏洞，我干脆用 **Go 1.26 + CloudWeGo Hertz + React 19** 重写了整套底座，做出 **StoryState**——一套把**确定性并发状态管理、信息差隔离与长程缓存纪律**真正焊进运行时的多角色叙事引擎。
+既然靠调 Prompt 永远补不完这些结构性漏洞，我干脆用 **Go + CloudWeGo Hertz + React 19** 重写了整套底座，做出 **StoryState**——一套把**确定性并发状态管理、信息差隔离与长程缓存纪律**真正焊进运行时的多角色叙事引擎。
 
 ## 一、一张图看懂：玩家每走一步棋，引擎背后发生了什么？
 
@@ -157,7 +157,7 @@ V2 彻底重做了视觉层级与统一 35mm 电影胶片美术体系（冷黑�
 
 ![StoryState 互动剧情主舞台实机截图：高张力对白、完整 16:9 电影对峙画面、底部紧凑状态变化条与右侧 4 主演面板](./assets/storystate/01_interactive_stage.png)
 
-切到「角色与设定」库，所有角色、地点与世界规则全部按分层记忆（Tier-0 常驻规则 / Tier-1 按需唤醒 Lore）结构化纳管，彻底告别散装 Markdown 拼贴：
+切到「角色与设定」库，所有角色、地点与世界规则全部按分层记忆（Tier-0 常驻基底 / 动态按需唤醒 Lore）结构化纳管，彻底告别散装 Markdown 拼贴：
 
 ![StoryState 分层记忆与世界设定库：4 位核心角色独立电影级资产、B 区冷却机房场景与按需唤醒开关](./assets/storystate/02_tiered_memory_lore.png)
 
@@ -178,8 +178,8 @@ V2 彻底重做了视觉层级与统一 35mm 电影胶片美术体系（冷黑�
       slug: "storystate-hands-on-tutorial",
       title: "10 分钟实战 StoryState：亲手引爆并拦截 3 次线上级 Agent 事故（CAS 冲突 / NPC 剧透 / go-git 分支）",
       subtitle: "不写枯燥的安装说明书。直接一条命令在本地拉起 StoryState，按这份 3 步故障演练剧本，亲眼看状态账本、信息差屏障和故事世界时间机器怎么救场。",
-      date: "2026-12-10",
-      shortDate: "26/12/10",
+      date: "2026-12-05",
+      shortDate: "26/12/05",
       category: "工程教程",
       tags: ["StoryState", "实战教程", "go-git", "故障演练", "Agent"],
       featured: false,
@@ -189,7 +189,7 @@ V2 彻底重做了视觉层级与统一 35mm 电影胶片美术体系（冷黑�
 
 ## 第 0 步：2 分钟编译并拉起本地服务
 
-环境只需 **Go 1.24+**（推荐 1.26）与 **Node.js 20+ / pnpm**，零 MySQL、零 Redis、零外部依赖：
+环境只需 **Go 1.25+** 与 **Node.js 20+ / pnpm**，零 MySQL、零 Redis、零外部依赖：
 
 \`\`\`bash
 # 1. 构建 React 19 前端工作台
@@ -238,8 +238,8 @@ go test -race -v -bench=. -benchmem ./internal/storyeval/...
       slug: "storystate-cas-asymmetry-cache-bench",
       title: "别拿 785ns 忽悠面试官：拆透 StoryState 内存内核压测、12 轮阶梯前缀缓存与 NexusGate 缓存亲和联动",
       subtitle: "只贴漂亮数字是软文，把测试口径、失败对照组和架构妥协摊开才是工程。实录 Apple M5 -race/-benchmem 真值、Go map 打碎缓存的暗坑与双旗舰闭环设计。",
-      date: "2026-12-10",
-      shortDate: "26/12/10",
+      date: "2026-12-08",
+      shortDate: "26/12/08",
       category: "系统架构",
       tags: ["Prompt Caching", "Benchmark", "Go", "CAS", "NexusGate"],
       featured: true,
@@ -289,9 +289,9 @@ BenchmarkRegressionSuite100Turns-10        12988    92091 ns/op  213134 B/op  12
 \`\`\`text
 [Tier-0 静态基底 (6,840 tok，字节冻结)]
    ↓
-[Tier-2 周期归并历史块（每 12 轮才冻结刷新一次，期间字节级只增不改）]
+[Tier-1 周期归并历史块（每 12 轮才冻结刷新一次，期间字节级只增不改）]
    ↓
-[Tier-1 当轮按需唤醒 Lore + 未满 12 轮的近期对话尾部]
+[Tier-2 当轮按需唤醒 Lore + 未满 12 轮的近期对话尾部]
 \`\`\`
 
 把动态变化的按需 Lore 放到冻结前缀之后，每 12 轮才做一次阶梯压缩，在 100 轮模拟曲线中呈现出规律的锯齿形态——均值前缀缓存命中维持在 **87.2%**（按 Input 侧 \`0.1x\` 读缓存定价模型估算可压缩约 **78.5%** 输入侧成本；当然真实线上账单还需扣除每 12 轮归并瞬间的缓存写入溢价）。
@@ -547,7 +547,7 @@ NexusGate 内置了一套全自动的**三态熔断导航仪（正常放行 → 
 
 ![三态熔断降级控制台：GPT-6.1 Sol 错误率突破 15% 红线进入 HALF-OPEN，并发流量自动无缝切流至 Claude Sonnet 5.5](./assets/nexusgate/circuit-breaker.png)
 
-再配上 5 秒刷新一次的「节点与健康」体检室，你能实时盯着 6 家在线供应商、6,000+ 活跃协程、85MB 堆内存水位和微秒级 GC 曲线——单机稳成这样，看着就解压：
+再配上 5 秒刷新一次的「节点与健康」体检室，你能实时盯着 6 家在线供应商、6,000+ 活跃协程、85MB 进程内存水位和微秒级 GC 曲线——单机稳成这样，看着就解压：
 
 ![节点与 Go 运行时健康监控：5 秒级实时追踪 6,075 协程、85.96 MB 内存水位、181 µs GC 停顿与 6 供应商在线状态](./assets/nexusgate/system-health.png)
 
@@ -632,7 +632,7 @@ NexusGate 内置了一套全自动的**三态熔断导航仪（正常放行 → 
 }
 \`\`\`
 
-- **幂等步骤（读检索、摘要、纯文本改写）**：向客户端下发一个显式的 \`STEP_RESET\` 控制帧，让前端把当前这一步的半截草稿干净清空，再切备用上游从本步重新吐流。用户看到的是“短暂停顿后重新干净输出”，绝不会出现拼接乱码。
+- **幂等步骤（读检索、摘要、纯文本改写）**：首包放行后网关锁定上游不再静默拼接，遇到流中假死直接显式中断并向调用方下发 \`STEP_RESET\` 控制信号，由上层客户端清空当前未闭合草稿后按幂等步骤发起整步重试，绝不会出现半截 Tool Call 或拼接乱码。
 - **非幂等步骤（外部写入、支付、发消息、覆写文件）**：一旦在执行中失联，立刻禁止自动重放，状态直接收敛到 \`NEEDS_PROBE\`——先走探针查询远端真实结果，查不到就挂起交给人机确认。
 
 ## 四、给后来者的三条检查清单
@@ -691,7 +691,7 @@ NexusGate 内置了一套全自动的**三态熔断导航仪（正常放行 → 
 
 在 100+ 轮连续对话的回归压测里，仅仅把结构重新排干净、不动任何模型参数：
 
-1. **Cached Token 占比稳定拉到 80% 左右**；
+1. **Cached Token 占比早期实测即稳定拉到 80% 左右**（后续在 StoryState 进一步引入 Go 确定性键序排序与 12 轮冻结归并后，百轮回归前缀一致性均值提升至 **87.2%**）；
 2. **长轮次下的 TTFT 明显压平**，不再随着轮数线性飙升；
 3. 更意外的副产品是**人设稳定性变好了**——因为前置底座和结构化账本边界清晰，模型不再被每轮反复改写的模糊总结带偏。
 
@@ -871,7 +871,7 @@ async def stream_task_events(task_id: str, last_id: str = "0-0"):
     ],
     uses: [
       { label: "主力语言", value: "Go / Python / TypeScript" },
-      { label: "常用底座", value: "FastAPI · React 19 · PostgreSQL · Redis · Docker" },
+      { label: "常用底座", value: "Go · Python (FastAPI) · React 19 · PostgreSQL · Redis · Docker" },
       { label: "AI 工作流", value: "多模型网关路由 · Spec 驱动开发 · 自动化回归验收" },
       { label: "日常设备", value: "MacBook + 外接大屏 + 偶尔带出门的 35mm 胶片机" }
     ]
